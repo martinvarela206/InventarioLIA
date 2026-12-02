@@ -4,6 +4,12 @@ Registro permanente de tareas completadas, verificadas y comiteadas.
 
 ---
 
+## v1.13.0 (2026-12-02)
+- **feat(tickets): flujo de reemplazo de activos y vinculación de activos en historial del ticket**
+  - Se extendió `TicketController@responderForm` y `TicketController@comentar` para soportar `modo_movimiento` (`traslado`, `reemplazo` moviendo activo primario y secundario, y `vincular_secundario` para tickets de sala o activos adicionales).
+  - Se actualizó `resources/views/tickets/responder.blade.php` con selectores dinámicos Alpine.js para reemplazo y vinculación de activos secundarios.
+  - Se agregó `tests/Feature/TicketReemplazoYSecundariosTest.php`.
+
 ## v1.12.0 (2026-12-02)
 - **feat(tickets): soporte de múltiples activos por ticket con rol primario/secundario**
   - Se creó la migración `2026_12_02_000001_create_ticket_elementos_table.php` con backfill automático de tickets existentes como `primario`.

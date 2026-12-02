@@ -6,15 +6,6 @@ Tareas pendientes priorizadas de forma secuencial e incremental (esquema de dato
 
 ## Backlog Activo (Taller 02/12/2026)
 
-### 2. Modelo de Datos y Lógica de Tickets Multi-Activo (Primario / Secundario)
-- [ ] **feat(tickets): flujo de reemplazo de activos y vinculación de activos en historial del ticket**
-  - **Diagnóstico:** Al responder o resolver un ticket con reemplazo o intervención sobre una sala, no existe acción para mover simultáneamente el activo primario (reemplazado) y el activo secundario (reemplazante), ni para vincular activos al historial de tickets generales/de sala.
-  - **Alcance:**
-    - Extender `TicketController@comentar`, `responder.blade.php` y `ResolverTicketAction` para permitir:
-      1. Registrar reemplazo de activo (genera movimiento del activo primario y movimiento del activo secundario, vinculando este último como `secundario` al ticket).
-      2. Vincular/mover un activo durante el seguimiento de un ticket de sala/infraestructura (registrándolo como `secundario` para ese activo).
-    - Actualizar pruebas unitarias y Feature de tickets y movimientos.
-
 ### 3. Vistas de Tickets y Activos
 - [ ] **feat(tickets-ui): mostrar solución marcada (truncada con `...`) en card y línea de historial en detalle**
   - **Diagnóstico:** `tickets/index.blade.php` no precarga `comentarios` ni muestra la respuesta marcada como solución (`es_solucion`), y `tickets/show.blade.php` no presenta una vista consolidada del historial cronológico completo del ticket (eventos, movimientos, reemplazos y activos involucrados).
