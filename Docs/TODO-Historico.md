@@ -4,6 +4,13 @@ Registro permanente de tareas completadas, verificadas y comiteadas.
 
 ---
 
+## v1.12.0 (2026-12-02)
+- **feat(tickets): soporte de múltiples activos por ticket con rol primario/secundario**
+  - Se creó la migración `2026_12_02_000001_create_ticket_elementos_table.php` con backfill automático de tickets existentes como `primario`.
+  - Se creó el modelo `App\Models\TicketElemento` y se agregaron relaciones en `Movimiento` (`elementosVinculados`, `elementosPrimarios`, `elementosSecundarios`, `vincularElemento()`, `solucion_marcada`) y en `Elemento` (`ticketsVinculados`, `ticketsPrimarios`, `ticketsSecundarios`).
+  - Se actualizó `AbrirTicketAction` para registrar automáticamente el vínculo `primario` al abrir un ticket sobre un activo.
+  - Se agregó `tests/Feature/TicketMultiActivoModeloTest.php`.
+
 ## v1.11.1 (2026-12-02)
 - **fix(import-ods): corregir parseo de columnas combinadas/vacías en `ImportarInventarioOdsCommand`**
   - Se reescribió `extraerValoresFila()` para procesar tanto `table:table-cell` como `table:covered-table-cell` en orden de documento, preservando celdas vacías intermedias y recortando únicamente las celdas vacías finales.

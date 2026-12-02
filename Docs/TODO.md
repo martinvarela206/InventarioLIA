@@ -7,13 +7,6 @@ Tareas pendientes priorizadas de forma secuencial e incremental (esquema de dato
 ## Backlog Activo (Taller 02/12/2026)
 
 ### 2. Modelo de Datos y Lógica de Tickets Multi-Activo (Primario / Secundario)
-- [ ] **feat(tickets): soporte de múltiples activos por ticket con rol primario/secundario**
-  - **Diagnóstico:** Actualmente un ticket (`movimientos.tipo_movimiento = 'reparacion'`) solo admite un `elemento_id` único y no modela activos secundarios (reemplazos ni activos involucrados durante el historial de tickets de sala/infraestructura).
-  - **Alcance:**
-    - Crear tabla pivot `ticket_elementos` (`ticket_id`, `elemento_id`, `rol` [`primario` | `secundario`], `movimiento_id` nullable, `observacion` nullable, `created_at`) con migración e integridad referencial.
-    - Migrar automáticamente los tickets existentes con `elemento_id` no nulo como `primario` en `ticket_elementos`.
-    - Incorporar relaciones y helpers en `Movimiento` (`elementosVinculados`, `elementosPrimarios`, `elementosSecundarios`) y en `Elemento` (`ticketsPrimarios`, `ticketsSecundarios`, `todosLosTickets`).
-
 - [ ] **feat(tickets): flujo de reemplazo de activos y vinculación de activos en historial del ticket**
   - **Diagnóstico:** Al responder o resolver un ticket con reemplazo o intervención sobre una sala, no existe acción para mover simultáneamente el activo primario (reemplazado) y el activo secundario (reemplazante), ni para vincular activos al historial de tickets generales/de sala.
   - **Alcance:**
