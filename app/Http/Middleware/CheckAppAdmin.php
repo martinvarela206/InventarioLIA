@@ -16,7 +16,7 @@ class CheckAppAdmin
     public function handle(Request $request, Closure $next): Response
     {
         if (! $request->user() || ! $request->user()->activo || ! $request->user()->isAppAdmin()) {
-            abort(403, 'Acceso restringido a administradores de la aplicación (app_admin).');
+            abort(403, 'Su usuario no cuenta con permisos de Administrador de Aplicación, solicite permisos para acceder a esta función.');
         }
 
         return $next($request);

@@ -123,7 +123,16 @@ class TicketController extends Controller
     {
         $estado = $request->input('estado', 'abierto');
 
-        $query = Movimiento::tickets()->with(['elemento.tipo', 'ambitoTicket', 'ubicacion', 'usuario', 'adjuntos', 'areas']);
+        $query = Movimiento::tickets()->with([
+            'elemento.tipo',
+            'elementosVinculados.tipo',
+            'ambitoTicket',
+            'ubicacion',
+            'usuario',
+            'adjuntos',
+            'areas',
+            'comentarios.usuario',
+        ]);
 
         if ($estado === 'resuelto' || $estado === 'cerrado') {
             $query->whereIn('estado_ticket', ['resuelto', 'cerrado']);
@@ -252,12 +261,14 @@ class TicketController extends Controller
         $ticket = Movimiento::with([
             'elemento.tipo',
             'elemento.ultimoMovimiento.ubicacion',
+            'elementosVinculados.tipo',
             'ambitoTicket',
             'ubicacion',
             'usuario',
             'adjuntos',
             'resoluciones.usuario',
             'resoluciones.ubicacion',
+            'resoluciones.elemento.tipo',
             'comentarios.usuario.roles',
             'comentarios.adjuntos',
             'comentarios.movimiento.ubicacion',
@@ -284,7 +295,47 @@ class TicketController extends Controller
         $ubicaciones = Ubicacion::orderBy('nombre')->get();
         $areas = Area::where('activo', true)->orderBy('nombre')->get();
 
-        return view('tickets.show', compact('ticket', 'movPrevio', 'ultimoPrestamo', 'ubicaciones', 'areas'));
+        // Construir historial cronológico unificado del ticket (apertura, respuestas, movimientos de activos primarios/secundarios)
+        $historialTicket = collect();
+        $historialTicket->push([
+            'fecha' => $ticket->fecha ?? $ticket->created_at ?? now(),
+            'tipo' => 'apertura',
+            'titulo' => 'Apertura del Ticket',
+            'detalle' => $ticket->titulo_display,
+            'autor' => $ticket->solicitante ?: ($ticket->usuario?->nombre ?? 'Sistema'),
+            'activo' => $ticket->elemento?->nro_lia ?: $ticket->elemento?->nro_unsj,
+            'rol_activo' => $ticket->elemento ? 'primario' : null,
+        ]);
+
+        foreach ($ticket->comentarios as $cmt) {
+            $historialTicket->push([
+                'fecha' => $cmt->created_at ?? now(),
+                'tipo' => $cmt->es_solucion ? 'solucion' : 'comentario',
+                'titulo' => $cmt->es_solucion ? 'Solución Técnica Propuesta' : 'Respuesta en Seguimiento',
+                'detalle' => Str::limit(strip_tags($cmt->mensaje), 140, '...'),
+                'autor' => $cmt->usuario?->nombre ?? 'Sistema',
+                'activo' => null,
+                'rol_activo' => null,
+            ]);
+        }
+
+        foreach ($ticket->resoluciones as $mov) {
+            $vinculo = $ticket->elementosVinculados->firstWhere('id', $mov->elemento_id);
+            $rolActivo = $vinculo?->pivot?->rol ?? ($mov->elemento_id === $ticket->elemento_id ? 'primario' : 'secundario');
+            $historialTicket->push([
+                'fecha' => $mov->fecha ?? $mov->created_at ?? now(),
+                'tipo' => 'movimiento',
+                'titulo' => $mov->tipo_movimiento === 'baja' ? 'Baja Patrimonial de Activo' : 'Movimiento de Activo ('.($mov->ubicacion?->nombre ?? 'N/A').')',
+                'detalle' => $mov->comentario ?: 'Movimiento registrado en el ticket',
+                'autor' => $mov->usuario?->nombre ?? 'Sistema',
+                'activo' => $mov->elemento?->nro_lia ?: ($mov->elemento?->nro_unsj ?: ($mov->elemento_id ? 'ID #'.$mov->elemento_id : null)),
+                'rol_activo' => $mov->elemento_id ? $rolActivo : null,
+            ]);
+        }
+
+        $historialTicket = $historialTicket->sortBy('fecha')->values();
+
+        return view('tickets.show', compact('ticket', 'movPrevio', 'ultimoPrestamo', 'ubicaciones', 'areas', 'historialTicket'));
     }
 
     /**
@@ -372,8 +423,13 @@ class TicketController extends Controller
         }
 
         $areas = Area::where('activo', true)->orderBy('nombre')->get();
+        $ubicaciones = Ubicacion::where('activa', true)->orderBy('nombre')->get();
+        $activosDisponibles = Elemento::with(['tipo', 'ultimoMovimiento.ubicacion'])
+            ->when($ticket->elemento_id, fn ($q) => $q->where('id', '!=', $ticket->elemento_id))
+            ->orderBy('nro_lia')
+            ->get();
 
-        return view('tickets.responder', compact('ticket', 'areas'));
+        return view('tickets.responder', compact('ticket', 'areas', 'ubicaciones', 'activosDisponibles'));
     }
 
     /**
@@ -443,6 +499,12 @@ class TicketController extends Controller
             'generar_movimiento' => 'nullable|boolean',
             'ubicacion_id' => 'nullable|exists:ubicaciones,id',
             'puesto' => 'nullable|string|max:50',
+            'modo_movimiento' => 'nullable|in:ninguno,traslado,reemplazo,vincular_secundario',
+            'activo_secundario_id' => 'nullable|exists:elementos,id',
+            'ubicacion_primario_id' => 'nullable|exists:ubicaciones,id',
+            'puesto_primario' => 'nullable|string|max:50',
+            'ubicacion_secundario_id' => 'nullable|exists:ubicaciones,id',
+            'puesto_secundario' => 'nullable|string|max:50',
             'fotos' => 'nullable|array|max:10',
             'fotos.*' => 'nullable|image|mimes:jpeg,png,jpg,webp|max:10240',
         ]);
@@ -460,18 +522,103 @@ class TicketController extends Controller
         $user = Auth::user();
         $esSolucion = ($user && $user->canSolveTickets()) ? $request->boolean('es_solucion') : false;
 
+        $modoMovimiento = $validated['modo_movimiento'] ?? ($request->boolean('generar_movimiento') ? 'traslado' : 'ninguno');
         $movimientoGenerado = null;
-        if ($user->hasRole('tec') && $request->boolean('generar_movimiento') && ! empty($validated['ubicacion_id'])) {
-            $movimientoGenerado = Movimiento::create([
-                'elemento_id' => $ticket->elemento_id,
-                'tipo_movimiento' => 'interno',
-                'ubicacion_id' => $validated['ubicacion_id'],
-                'puesto' => $validated['puesto'] ?? null,
-                'user_id' => $user->id,
-                'fecha' => now(),
-                'ticket_id' => $ticket->id,
-                'comentario' => "Traslado operativo vinculado a Ticket #{$ticket->id}: {$validated['mensaje']}",
-            ]);
+
+        if ($user->canAssociateMovementsToTicket() && $modoMovimiento !== 'ninguno') {
+            if ($modoMovimiento === 'reemplazo' && ! $ticket->esTicketGeneral()) {
+                if (empty($validated['activo_secundario_id']) || (int) $validated['activo_secundario_id'] === (int) $ticket->elemento_id) {
+                    return redirect()->back()
+                        ->withErrors(['activo_secundario_id' => 'Debe seleccionar un activo de reemplazo válido y distinto al activo del ticket.'])
+                        ->withInput();
+                }
+
+                $activoSecundario = Elemento::with('ultimoMovimiento')->findOrFail((int) $validated['activo_secundario_id']);
+                if ($activoSecundario->estado === EstadoElemento::BAJA || $activoSecundario->estado === EstadoElemento::PRESTADO) {
+                    return redirect()->back()
+                        ->withErrors(['activo_secundario_id' => 'El activo seleccionado para reemplazo se encuentra de baja o en préstamo activo.'])
+                        ->withInput();
+                }
+
+                $ubicacionPrimarioId = $validated['ubicacion_primario_id'] ?? $ticket->ubicacion_id;
+                $ubicacionSecundarioId = $validated['ubicacion_secundario_id'] ?? $ticket->ubicacion_id;
+                $puestoSecundario = $validated['puesto_secundario'] ?? $ticket->puesto;
+
+                if ($ubicacionPrimarioId) {
+                    $movPrimario = Movimiento::create([
+                        'elemento_id' => $ticket->elemento_id,
+                        'tipo_movimiento' => 'interno',
+                        'ubicacion_id' => $ubicacionPrimarioId,
+                        'puesto' => $validated['puesto_primario'] ?? null,
+                        'user_id' => $user->id,
+                        'fecha' => now(),
+                        'ticket_id' => $ticket->id,
+                        'comentario' => "Reemplazo en Ticket #{$ticket->id} (activo retirado/reemplazado): {$validated['mensaje']}",
+                    ]);
+                    $movimientoGenerado = $movPrimario;
+                }
+
+                $movSecundario = null;
+                if ($ubicacionSecundarioId) {
+                    $movSecundario = Movimiento::create([
+                        'elemento_id' => $activoSecundario->id,
+                        'tipo_movimiento' => 'interno',
+                        'ubicacion_id' => $ubicacionSecundarioId,
+                        'puesto' => $puestoSecundario,
+                        'user_id' => $user->id,
+                        'fecha' => now(),
+                        'ticket_id' => $ticket->id,
+                        'comentario' => "Reemplazo en Ticket #{$ticket->id} (activo instalado como reemplazo): {$validated['mensaje']}",
+                    ]);
+                    $movimientoGenerado ??= $movSecundario;
+                }
+
+                $ticket->vincularElemento(
+                    $activoSecundario->id,
+                    'secundario',
+                    $movSecundario?->id,
+                    'Activo utilizado como reemplazo'
+                );
+            } elseif ($modoMovimiento === 'vincular_secundario' && ! empty($validated['activo_secundario_id'])) {
+                $activoSecundario = Elemento::findOrFail((int) $validated['activo_secundario_id']);
+                $movSecundario = null;
+
+                if (! empty($validated['ubicacion_secundario_id'])) {
+                    $movSecundario = Movimiento::create([
+                        'elemento_id' => $activoSecundario->id,
+                        'tipo_movimiento' => 'interno',
+                        'ubicacion_id' => $validated['ubicacion_secundario_id'],
+                        'puesto' => $validated['puesto_secundario'] ?? null,
+                        'user_id' => $user->id,
+                        'fecha' => now(),
+                        'ticket_id' => $ticket->id,
+                        'comentario' => "Movimiento vinculado a Ticket #{$ticket->id}: {$validated['mensaje']}",
+                    ]);
+                    $movimientoGenerado = $movSecundario;
+                }
+
+                $observacionVinculo = $ticket->esTicketGeneral()
+                    ? 'Activo involucrado durante el historial de ticket general/de sala'
+                    : 'Activo secundario involucrado durante el historial del ticket';
+
+                $ticket->vincularElemento(
+                    $activoSecundario->id,
+                    'secundario',
+                    $movSecundario?->id,
+                    $observacionVinculo
+                );
+            } elseif ($modoMovimiento === 'traslado' && ! $ticket->esTicketGeneral() && ! empty($validated['ubicacion_id'])) {
+                $movimientoGenerado = Movimiento::create([
+                    'elemento_id' => $ticket->elemento_id,
+                    'tipo_movimiento' => 'interno',
+                    'ubicacion_id' => $validated['ubicacion_id'],
+                    'puesto' => $validated['puesto'] ?? null,
+                    'user_id' => $user->id,
+                    'fecha' => now(),
+                    'ticket_id' => $ticket->id,
+                    'comentario' => "Traslado operativo vinculado a Ticket #{$ticket->id}: {$validated['mensaje']}",
+                ]);
+            }
         }
 
         $comentario = TicketComentario::create([

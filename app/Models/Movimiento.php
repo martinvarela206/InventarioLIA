@@ -194,6 +194,69 @@ class Movimiento extends Model
             ->withPivot('user_id', 'created_at');
     }
 
+    public function elementosVinculados(): BelongsToMany
+    {
+        return $this->belongsToMany(Elemento::class, 'ticket_elementos', 'ticket_id', 'elemento_id')
+            ->withPivot(['rol', 'movimiento_id', 'observacion', 'created_at']);
+    }
+
+    public function elementosPrimarios(): BelongsToMany
+    {
+        return $this->elementosVinculados()->wherePivot('rol', 'primario');
+    }
+
+    public function elementosSecundarios(): BelongsToMany
+    {
+        return $this->elementosVinculados()->wherePivot('rol', 'secundario');
+    }
+
+    /**
+     * Vincula un activo al ticket con rol 'primario' o 'secundario' sin degradar un vínculo primario existente.
+     */
+    public function vincularElemento(int|Elemento $elemento, string $rol = 'secundario', ?int $movimientoId = null, ?string $observacion = null): void
+    {
+        $elementoId = $elemento instanceof Elemento ? $elemento->id : $elemento;
+        $existente = TicketElemento::where('ticket_id', $this->id)
+            ->where('elemento_id', $elementoId)
+            ->first();
+
+        if ($existente) {
+            if ($existente->rol === 'primario' && $rol === 'secundario') {
+                return;
+            }
+            $existente->update(array_filter([
+                'rol' => $rol,
+                'movimiento_id' => $movimientoId,
+                'observacion' => $observacion,
+            ], fn ($v) => $v !== null));
+
+            return;
+        }
+
+        TicketElemento::create([
+            'ticket_id' => $this->id,
+            'elemento_id' => $elementoId,
+            'rol' => $rol,
+            'movimiento_id' => $movimientoId,
+            'observacion' => $observacion,
+            'created_at' => now(),
+        ]);
+    }
+
+    /**
+     * Retorna el último comentario marcado como solución técnica en el ticket.
+     */
+    public function getSolucionMarcadaAttribute(): ?TicketComentario
+    {
+        $comentarios = $this->relationLoaded('comentarios')
+            ? $this->comentarios
+            : $this->comentarios()->get();
+
+        return $comentarios
+            ->filter(fn (TicketComentario $c) => $c->es_solucion || $c->tipo === 'solucion_propuesta')
+            ->last();
+    }
+
     public function esReparacion(): bool
     {
         return $this->tipo_movimiento === 'reparacion';

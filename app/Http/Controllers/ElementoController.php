@@ -330,9 +330,72 @@ class ElementoController extends Controller
             'ultimoMovimiento.ubicacion',
             'movimientos.ubicacion',
             'movimientos.usuario',
+            'movimientos.ticket',
+            'ticketsVinculados.ubicacion',
+            'ticketsVinculados.usuario',
+            'ticketsVinculados.ambitoTicket',
+            'ticketsVinculados.comentarios.usuario',
         ]);
 
-        return view('elementos.show', compact('elemento'));
+        // Separar movimientos físicos de tickets, e incluir tickets secundarios vinculados por pivot
+        $movimientosFisicos = $elemento->movimientos->filter(fn ($m) => ! $m->esTicket())->values();
+
+        $ticketsPivot = $elemento->ticketsVinculados;
+        $idsPivot = $ticketsPivot->pluck('id')->all();
+
+        // Respaldo para tickets legados que no tuvieran fila en ticket_elementos
+        $ticketsLegados = $elemento->movimientos
+            ->filter(fn ($m) => $m->esTicket() && ! in_array($m->id, $idsPivot, true))
+            ->each(function ($t) {
+                $t->setAttribute('rol_en_ticket_fallback', 'primario');
+            });
+
+        $ticketsAsociados = $ticketsPivot->concat($ticketsLegados)->sortByDesc('id')->values();
+
+        // Línea de tiempo unificada (movimientos físicos + todos los tickets primarios y secundarios)
+        $eventosTimeline = $movimientosFisicos->concat($ticketsAsociados)->sortByDesc('id')->values();
+
+        // Historial de estados inferido cronológicamente desde los movimientos del activo
+        $historialEstados = $elemento->movimientos->sortBy('id')->values()->map(function ($m) use ($elemento) {
+            $estadoLabel = 'Operativo';
+            $estadoBadge = 'bg-emerald-100 text-emerald-800 border-emerald-300';
+
+            if ($m->tipo_movimiento === 'baja' || $m->estado_ticket === 'baja') {
+                $estadoLabel = 'De Baja / Basura Tec.';
+                $estadoBadge = 'bg-rose-100 text-rose-800 border-rose-300';
+            } elseif ($m->tipo_movimiento === 'reparacion' && in_array($m->estado_ticket, ['abierto', 'en_proceso', 'solucionado', null, ''], true)) {
+                $estadoLabel = 'En Reparación';
+                $estadoBadge = 'bg-amber-100 text-amber-900 border-amber-300';
+            } elseif ($m->esPrestamo() && empty($m->fecha_devolucion)) {
+                $estadoLabel = 'Prestado';
+                $estadoBadge = 'bg-amber-100 text-amber-900 border-amber-300';
+            } elseif ($m->tipo_movimiento === 'limbo_reubicacion' || ($m->ubicacion && ! $m->ubicacion->activa)) {
+                $estadoLabel = 'En Limbo';
+                $estadoBadge = 'bg-slate-100 text-slate-800 border-slate-300';
+            }
+
+            if ($elemento->tipo?->nombre === 'basura tecnologica') {
+                $estadoLabel = 'De Baja / Basura Tec.';
+                $estadoBadge = 'bg-rose-100 text-rose-800 border-rose-300';
+            }
+
+            return [
+                'fecha' => $m->fecha ?? $m->created_at,
+                'estado' => $estadoLabel,
+                'badge_class' => $estadoBadge,
+                'motivo' => $m->esTicket() ? ($m->titulo_display) : ($m->comentario ?: ucfirst($m->tipo_movimiento)),
+                'ubicacion' => $m->ubicacion?->nombre ?? '-',
+                'usuario' => $m->usuario?->nombre ?? 'Sistema',
+            ];
+        })->reverse()->values();
+
+        return view('elementos.show', compact(
+            'elemento',
+            'movimientosFisicos',
+            'ticketsAsociados',
+            'eventosTimeline',
+            'historialEstados'
+        ));
     }
 
     /**

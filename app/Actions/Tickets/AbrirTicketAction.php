@@ -142,6 +142,13 @@ class AbrirTicketAction
                 'comentario' => $comentario ?: null,
             ]);
 
+            $movimiento->vincularElemento(
+                $el->id,
+                'primario',
+                $movimiento->id,
+                'Activo principal sobre el cual se registró el ticket'
+            );
+
             if (! empty($datos['area_id'])) {
                 $movimiento->areas()->attach($datos['area_id'], [
                     'user_id' => $user->id,

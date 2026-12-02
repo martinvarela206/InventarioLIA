@@ -171,6 +171,13 @@
                                 </span>
                             @endforeach
                         @endif
+
+                        @foreach($t->elementosSecundarios as $sec)
+                            <a href="{{ route('elementos.show', $sec->id) }}" class="inline-flex items-center gap-1 px-2 py-0.5 rounded-lg text-[10px] font-bold bg-indigo-50 text-indigo-800 border border-indigo-200 hover:bg-indigo-100">
+                                <span>Secundario:</span>
+                                <span>{{ $sec->nro_lia ?: ($sec->nro_unsj ?: 'ID #'.$sec->id) }}</span>
+                            </a>
+                        @endforeach
                     </div>
 
                     <!-- Fila Central: Título + Texto a la izquierda, Fotos a la derecha -->
@@ -186,6 +193,22 @@
                             @if($t->comentario)
                                 <div class="bg-gray-50/80 p-3.5 rounded-xl border border-gray-100">
                                     <x-markdown :content="Str::limit($t->comentario, 320)" class="text-xs text-gray-700 leading-relaxed" />
+                                </div>
+                            @endif
+
+                            @if($t->solucion_marcada)
+                                <div class="bg-amber-50/70 p-3 rounded-xl border border-[#fbc101]/70 space-y-1">
+                                    <div class="flex items-center justify-between gap-2">
+                                        <span class="text-[10px] font-black uppercase tracking-wider text-amber-950">
+                                            ★ Solución Marcada
+                                        </span>
+                                        <span class="text-[10px] text-amber-800 font-semibold">
+                                            {{ $t->solucion_marcada->usuario?->nombre ?? 'Equipo Técnico' }}
+                                        </span>
+                                    </div>
+                                    <p class="text-xs text-gray-800 leading-relaxed">
+                                        {{ Str::limit(trim(strip_tags($t->solucion_marcada->mensaje)), 160, '...') }}
+                                    </p>
                                 </div>
                             @endif
                         </div>

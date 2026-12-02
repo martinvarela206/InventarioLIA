@@ -122,6 +122,122 @@
             </div>
         </div>
 
+        <!-- Gestión Operativa de Activos y Movimientos (Técnico / Asset Admin) -->
+        @if(Auth::user()->canAssociateMovementsToTicket())
+            <div class="pt-4 border-t border-gray-100 space-y-3" x-data="{ modo: '{{ old('modo_movimiento', 'ninguno') }}' }">
+                <label class="block text-xs font-bold text-gray-700 uppercase tracking-wider">
+                    Movimientos y Activos Involucrados (Opcional)
+                </label>
+
+                <select name="modo_movimiento" x-model="modo" class="w-full bg-gray-50 border border-gray-300 rounded-xl px-3.5 py-2 text-xs font-bold text-gray-800 focus:ring-2 focus:ring-[#fbc101]">
+                    <option value="ninguno">Sin movimiento de inventario en esta respuesta</option>
+                    @if(!$ticket->esTicketGeneral())
+                        <option value="traslado">Registrar traslado del activo del ticket</option>
+                        <option value="reemplazo">Registrar reemplazo de activo (mueve el reemplazado y el reemplazante)</option>
+                    @endif
+                    <option value="vincular_secundario">Vincular otro activo involucrado (Ticket Secundario para ese activo)</option>
+                </select>
+
+                @if(!$ticket->esTicketGeneral())
+                    <!-- Panel Traslado Simple -->
+                    <div x-show="modo === 'traslado'" x-cloak class="p-4 bg-gray-50 border border-gray-200 rounded-xl grid grid-cols-1 sm:grid-cols-2 gap-3">
+                        <div>
+                            <label class="block text-[11px] font-bold text-gray-600 mb-1">Nueva Ubicación del Activo</label>
+                            <select name="ubicacion_id" class="w-full bg-white border border-gray-300 rounded-lg px-3 py-1.5 text-xs">
+                                <option value="">Seleccionar sala / depósito...</option>
+                                @foreach($ubicaciones as $ub)
+                                    <option value="{{ $ub->id }}" {{ old('ubicacion_id') == $ub->id ? 'selected' : '' }}>{{ $ub->nombre }}</option>
+                                @endforeach
+                            </select>
+                        </div>
+                        <div>
+                            <label class="block text-[11px] font-bold text-gray-600 mb-1">Puesto (Opcional)</label>
+                            <input type="text" name="puesto" value="{{ old('puesto') }}" maxlength="50" placeholder="Ej: Puesto 04" class="w-full bg-white border border-gray-300 rounded-lg px-3 py-1.5 text-xs">
+                        </div>
+                    </div>
+
+                    <!-- Panel Reemplazo de Activo -->
+                    <div x-show="modo === 'reemplazo'" x-cloak class="p-4 bg-amber-50/60 border border-amber-200 rounded-xl space-y-3">
+                        <p class="text-xs text-amber-900 font-semibold">
+                            Se registrará un movimiento para el activo del ticket (<strong>Primario / Reemplazado</strong>) y un movimiento para el equipo utilizado como reemplazo (<strong>Secundario</strong>).
+                        </p>
+                        <div>
+                            <label class="block text-[11px] font-bold text-gray-700 mb-1">Activo utilizado para reemplazar (Secundario) <span class="text-rose-500">*</span></label>
+                            <select name="activo_secundario_id" x-bind:disabled="modo !== 'reemplazo'" class="w-full bg-white border border-gray-300 rounded-lg px-3 py-1.5 text-xs">
+                                <option value="">Seleccionar activo de reemplazo...</option>
+                                @foreach($activosDisponibles as $act)
+                                    <option value="{{ $act->id }}" {{ old('activo_secundario_id') == $act->id ? 'selected' : '' }}>
+                                        {{ $act->nro_lia ?: ($act->nro_unsj ?: 'ID #'.$act->id) }} — {{ ucfirst($act->tipo?->nombre ?? 'Equipo') }} {{ $act->marca }} {{ $act->modelo }}
+                                    </option>
+                                @endforeach
+                            </select>
+                        </div>
+                        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                            <div>
+                                <label class="block text-[11px] font-bold text-gray-700 mb-1">Destino del Activo Reemplazado (Primario)</label>
+                                <select name="ubicacion_primario_id" x-bind:disabled="modo !== 'reemplazo'" class="w-full bg-white border border-gray-300 rounded-lg px-3 py-1.5 text-xs">
+                                    <option value="">Mantener ubicación del ticket</option>
+                                    @foreach($ubicaciones as $ub)
+                                        <option value="{{ $ub->id }}" {{ old('ubicacion_primario_id') == $ub->id ? 'selected' : '' }}>{{ $ub->nombre }}</option>
+                                    @endforeach
+                                </select>
+                            </div>
+                            <div>
+                                <label class="block text-[11px] font-bold text-gray-700 mb-1">Puesto Destino Primario</label>
+                                <input type="text" name="puesto_primario" x-bind:disabled="modo !== 'reemplazo'" value="{{ old('puesto_primario') }}" maxlength="50" placeholder="Ej: Taller / Depósito" class="w-full bg-white border border-gray-300 rounded-lg px-3 py-1.5 text-xs">
+                            </div>
+                            <div>
+                                <label class="block text-[11px] font-bold text-gray-700 mb-1">Ubicación Destino del Reemplazo (Secundario)</label>
+                                <select name="ubicacion_secundario_id" x-bind:disabled="modo !== 'reemplazo'" class="w-full bg-white border border-gray-300 rounded-lg px-3 py-1.5 text-xs">
+                                    <option value="">Usar ubicación original del ticket</option>
+                                    @foreach($ubicaciones as $ub)
+                                        <option value="{{ $ub->id }}" {{ old('ubicacion_secundario_id', $ticket->ubicacion_id) == $ub->id ? 'selected' : '' }}>{{ $ub->nombre }}</option>
+                                    @endforeach
+                                </select>
+                            </div>
+                            <div>
+                                <label class="block text-[11px] font-bold text-gray-700 mb-1">Puesto Destino Secundario</label>
+                                <input type="text" name="puesto_secundario" x-bind:disabled="modo !== 'reemplazo'" value="{{ old('puesto_secundario', $ticket->puesto) }}" maxlength="50" placeholder="Ej: Puesto 03" class="w-full bg-white border border-gray-300 rounded-lg px-3 py-1.5 text-xs">
+                            </div>
+                        </div>
+                    </div>
+                @endif
+
+                <!-- Panel Vincular Activo Secundario -->
+                <div x-show="modo === 'vincular_secundario'" x-cloak class="p-4 bg-blue-50/60 border border-blue-200 rounded-xl space-y-3">
+                    <p class="text-xs text-blue-900 font-semibold">
+                        El activo seleccionado quedará vinculado al historial de este ticket como <strong>Ticket Secundario</strong>.
+                    </p>
+                    <div>
+                        <label class="block text-[11px] font-bold text-gray-700 mb-1">Activo Involucrado</label>
+                        <select name="activo_secundario_id" x-bind:disabled="modo !== 'vincular_secundario'" class="w-full bg-white border border-gray-300 rounded-lg px-3 py-1.5 text-xs">
+                            <option value="">Seleccionar activo...</option>
+                            @foreach($activosDisponibles as $act)
+                                <option value="{{ $act->id }}">
+                                    {{ $act->nro_lia ?: ($act->nro_unsj ?: 'ID #'.$act->id) }} — {{ ucfirst($act->tipo?->nombre ?? 'Equipo') }} {{ $act->marca }} {{ $act->modelo }}
+                                </option>
+                            @endforeach
+                        </select>
+                    </div>
+                    <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                        <div>
+                            <label class="block text-[11px] font-bold text-gray-700 mb-1">Registrar traslado hacia (Opcional)</label>
+                            <select name="ubicacion_secundario_id" x-bind:disabled="modo !== 'vincular_secundario'" class="w-full bg-white border border-gray-300 rounded-lg px-3 py-1.5 text-xs">
+                                <option value="">Sin traslado físico</option>
+                                @foreach($ubicaciones as $ub)
+                                    <option value="{{ $ub->id }}">{{ $ub->nombre }}</option>
+                                @endforeach
+                            </select>
+                        </div>
+                        <div>
+                            <label class="block text-[11px] font-bold text-gray-700 mb-1">Puesto (Opcional)</label>
+                            <input type="text" name="puesto_secundario" x-bind:disabled="modo !== 'vincular_secundario'" maxlength="50" placeholder="Ej: Puesto 01" class="w-full bg-white border border-gray-300 rounded-lg px-3 py-1.5 text-xs">
+                        </div>
+                    </div>
+                </div>
+            </div>
+        @endif
+
         <!-- Opciones Técnicas opcionales si es técnico -->
         @if(Auth::user()->hasRole('tec') && isset($areas) && $areas->isNotEmpty())
             <div class="pt-3 border-t border-gray-100 flex items-center gap-3">

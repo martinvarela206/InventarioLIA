@@ -8,6 +8,7 @@ use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Database\Eloquent\Relations\BelongsToMany;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Database\Eloquent\Relations\HasOne;
 use Illuminate\Database\Eloquent\SoftDeletes;
@@ -164,6 +165,23 @@ class Elemento extends Model
     public function ultimoMovimiento(): HasOne
     {
         return $this->hasOne(Movimiento::class, 'elemento_id')->latestOfMany('id');
+    }
+
+    public function ticketsVinculados(): BelongsToMany
+    {
+        return $this->belongsToMany(Movimiento::class, 'ticket_elementos', 'elemento_id', 'ticket_id')
+            ->withPivot(['rol', 'movimiento_id', 'observacion', 'created_at'])
+            ->orderBy('movimientos.id', 'desc');
+    }
+
+    public function ticketsPrimarios(): BelongsToMany
+    {
+        return $this->ticketsVinculados()->wherePivot('rol', 'primario');
+    }
+
+    public function ticketsSecundarios(): BelongsToMany
+    {
+        return $this->ticketsVinculados()->wherePivot('rol', 'secundario');
     }
 
     public function valoresAtributos(): HasMany

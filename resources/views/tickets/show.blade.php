@@ -88,7 +88,7 @@
                     @else
                         <div class="p-3 bg-gray-50 border border-gray-200 rounded-xl space-y-1.5">
                             <div class="flex items-center justify-between">
-                                <span class="inline-flex items-center gap-1 text-[10px] font-black text-blue-900 bg-blue-100 px-2 py-0.5 rounded-md uppercase">Activo Patrimonial</span>
+                                <span class="inline-flex items-center gap-1 text-[10px] font-black text-blue-900 bg-blue-100 px-2 py-0.5 rounded-md uppercase">Activo Primario</span>
                                 <a href="{{ route('elementos.show', $ticket->elemento_id) }}" class="text-[11px] font-bold text-amber-700 hover:underline">Ver Ficha →</a>
                             </div>
                             <p class="text-sm font-black text-gray-900">
@@ -100,6 +100,26 @@
                             <p class="text-xs text-gray-600">
                                 {{ ucfirst($ticket->elemento?->tipo?->nombre ?? 'Equipo') }} • {{ $ticket->elemento?->marca }} {{ $ticket->elemento?->modelo }}
                             </p>
+                        </div>
+                    @endif
+
+                    @if($ticket->elementosSecundarios->isNotEmpty())
+                        <div class="mt-2 space-y-1.5">
+                            <span class="text-[10px] font-bold text-gray-400 uppercase tracking-wider block">Activos Secundarios Involucrados</span>
+                            @foreach($ticket->elementosSecundarios as $sec)
+                                <div class="p-2.5 bg-indigo-50/60 border border-indigo-200 rounded-xl flex items-center justify-between gap-2">
+                                    <div class="min-w-0">
+                                        <span class="inline-flex items-center text-[10px] font-black text-indigo-900 bg-indigo-100 px-1.5 py-0.5 rounded uppercase mb-0.5">Secundario</span>
+                                        <p class="text-xs font-bold text-gray-900 truncate">
+                                            {{ $sec->nro_lia ?: ($sec->nro_unsj ?: 'ID #'.$sec->id) }} • {{ ucfirst($sec->tipo?->nombre ?? 'Equipo') }}
+                                        </p>
+                                        @if($sec->pivot?->observacion)
+                                            <p class="text-[10px] text-indigo-800 truncate">{{ $sec->pivot->observacion }}</p>
+                                        @endif
+                                    </div>
+                                    <a href="{{ route('elementos.show', $sec->id) }}" class="text-[11px] font-bold text-indigo-700 hover:underline shrink-0">Ver →</a>
+                                </div>
+                            @endforeach
                         </div>
                     @endif
                 </div>
@@ -232,6 +252,40 @@
                     </div>
                 @endif
             </div>
+
+            <!-- TARJETA HISTORIAL CRONOLÓGICO DEL TICKET -->
+            @if(isset($historialTicket) && $historialTicket->isNotEmpty())
+                <div class="bg-white rounded-2xl border border-gray-200 shadow-xs p-5 space-y-3">
+                    <div class="flex items-center justify-between border-b border-gray-100 pb-2">
+                        <h3 class="text-xs font-black text-gray-600 uppercase tracking-wider flex items-center gap-1.5">
+                            <svg class="w-4 h-4 text-amber-600" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z"/></svg>
+                            <span>Historial del Ticket ({{ $historialTicket->count() }})</span>
+                        </h3>
+                    </div>
+                    <ol class="relative border-l-2 border-amber-200 ml-2 pl-4 space-y-3">
+                        @foreach($historialTicket as $evento)
+                            <li class="relative text-xs">
+                                <span class="absolute -left-[21px] top-1 w-2.5 h-2.5 rounded-full {{ $evento['tipo'] === 'solucion' ? 'bg-[#fbc101] ring-2 ring-amber-200' : ($evento['tipo'] === 'movimiento' ? 'bg-indigo-500' : 'bg-gray-400') }}"></span>
+                                <div class="flex flex-wrap items-center justify-between gap-2">
+                                    <div class="flex flex-wrap items-center gap-1.5">
+                                        <span class="font-bold text-gray-900">{{ $evento['titulo'] }}</span>
+                                        @if(!empty($evento['activo']))
+                                            <span class="px-1.5 py-0.5 rounded text-[10px] font-bold {{ $evento['rol_activo'] === 'primario' ? 'bg-blue-100 text-blue-800' : 'bg-indigo-100 text-indigo-800' }}">
+                                                {{ ucfirst($evento['rol_activo'] ?? 'activo') }}: {{ $evento['activo'] }}
+                                            </span>
+                                        @endif
+                                    </div>
+                                    <span class="font-mono text-[10px] text-gray-400">
+                                        {{ $evento['fecha'] instanceof \Carbon\Carbon ? $evento['fecha']->format('d/m/Y H:i') : $evento['fecha'] }}
+                                    </span>
+                                </div>
+                                <p class="text-gray-600 mt-0.5">{{ $evento['detalle'] }}</p>
+                                <span class="text-[10px] text-gray-400">Por: {{ $evento['autor'] }}</span>
+                            </li>
+                        @endforeach
+                    </ol>
+                </div>
+            @endif
 
             <!-- TARJETAS SUBSIGUIENTES: HILO DE RESPUESTAS (Bosquejo 2) -->
             <div class="space-y-4">
