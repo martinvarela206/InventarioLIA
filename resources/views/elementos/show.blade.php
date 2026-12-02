@@ -95,6 +95,29 @@
                     </div>
                 </div>
 
+                <!-- Resumen Rápido: Estados, Movimientos y Tickets -->
+                @php
+                    $ticketsPrimariosCount = $ticketsAsociados->filter(fn($t) => ($t->pivot?->rol ?? $t->rol_en_ticket_fallback ?? 'primario') === 'primario')->count();
+                    $ticketsSecundariosCount = $ticketsAsociados->count() - $ticketsPrimariosCount;
+                @endphp
+                <div class="pt-4 grid grid-cols-3 gap-2 text-center">
+                    <button type="button" onclick="cambiarPestana('estados')" class="bg-gray-50 hover:bg-amber-50 p-2 rounded-lg border border-gray-200 transition-colors">
+                        <span class="text-[10px] font-bold text-gray-400 uppercase block">Estados</span>
+                        <span class="text-sm font-black text-gray-900">{{ $historialEstados->count() }}</span>
+                    </button>
+                    <button type="button" onclick="cambiarPestana('timeline'); filtrarLineaTiempo('movimiento')" class="bg-gray-50 hover:bg-amber-50 p-2 rounded-lg border border-gray-200 transition-colors">
+                        <span class="text-[10px] font-bold text-gray-400 uppercase block">Movimientos</span>
+                        <span class="text-sm font-black text-gray-900">{{ $movimientosFisicos->count() }}</span>
+                    </button>
+                    <button type="button" onclick="cambiarPestana('tickets')" class="bg-gray-50 hover:bg-amber-50 p-2 rounded-lg border border-gray-200 transition-colors">
+                        <span class="text-[10px] font-bold text-gray-400 uppercase block">Tickets</span>
+                        <span class="text-sm font-black text-gray-900">{{ $ticketsAsociados->count() }}</span>
+                        @if($ticketsAsociados->isNotEmpty())
+                            <span class="text-[9px] text-gray-500 block">{{ $ticketsPrimariosCount }}P / {{ $ticketsSecundariosCount }}S</span>
+                        @endif
+                    </button>
+                </div>
+
                 <!-- Préstamo Activo Warning (if applicable) -->
                 @if($elemento->ultimoMovimiento && $elemento->ultimoMovimiento->esPrestamo() && !$elemento->ultimoMovimiento->fecha_devolucion)
                     <div class="pt-4 bg-amber-50 p-3 rounded-lg border border-amber-200 mt-2">
@@ -129,10 +152,18 @@
         <div class="lg:col-span-8 bg-white rounded-xl shadow-sm border border-gray-200 p-6">
             <!-- Tabs Navigation -->
             <div class="border-b border-gray-200 mb-6">
-                <nav class="flex gap-6 -mb-px" id="detail-tabs">
+                <nav class="flex flex-wrap gap-4 sm:gap-6 -mb-px" id="detail-tabs">
                     <button type="button" onclick="cambiarPestana('timeline')" id="tab-btn-timeline" class="tab-button border-b-2 border-amber-500 text-amber-700 font-bold py-3 text-sm flex items-center gap-2 transition-all">
                         <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z"/></svg>
-                        Línea de Tiempo ({{ $elemento->movimientos->count() }})
+                        Línea de Tiempo ({{ $eventosTimeline->count() }})
+                    </button>
+                    <button type="button" onclick="cambiarPestana('estados')" id="tab-btn-estados" class="tab-button border-b-2 border-transparent text-gray-500 hover:text-gray-700 font-semibold py-3 text-sm flex items-center gap-2 transition-all">
+                        <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z"/></svg>
+                        Estados ({{ $historialEstados->count() }})
+                    </button>
+                    <button type="button" onclick="cambiarPestana('tickets')" id="tab-btn-tickets" class="tab-button border-b-2 border-transparent text-gray-500 hover:text-gray-700 font-semibold py-3 text-sm flex items-center gap-2 transition-all">
+                        <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M11 5H6a2 2 0 00-2 2v11a2 2 0 002 2h11a2 2 0 002-2v-5m-1.414-9.414a2 2 0 112.828 2.828L11.828 15H9v-2.828l8.586-8.586z"/></svg>
+                        Tickets ({{ $ticketsAsociados->count() }})
                     </button>
                     <button type="button" onclick="cambiarPestana('specs')" id="tab-btn-specs" class="tab-button border-b-2 border-transparent text-gray-500 hover:text-gray-700 font-semibold py-3 text-sm flex items-center gap-2 transition-all">
                         <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 3v2m6-2v2M9 19v2m6-2v2M5 9H3m2 6H3m18-6h-2m2 6h-2M7 19h10a2 2 0 002-2V7a2 2 0 00-2-2H7a2 2 0 00-2 2v10a2 2 0 002 2zM9 9h6v6H9V9z"/></svg>
@@ -148,8 +179,8 @@
             <!-- Tab Content 1: Timeline -->
             <div id="tab-content-timeline" class="tab-pane">
                 @php
-                    $conteoTickets = $elemento->movimientos->filter(fn($m) => $m->esTicket())->count();
-                    $conteoFisicos = $elemento->movimientos->count() - $conteoTickets;
+                    $conteoTickets = $ticketsAsociados->count();
+                    $conteoFisicos = $movimientosFisicos->count();
                 @endphp
 
                 <!-- Filtros Interactivos de la Línea de Tiempo -->
@@ -157,7 +188,7 @@
                     <span class="text-xs font-semibold text-gray-500 uppercase tracking-wider mr-1">Filtrar:</span>
                     <button type="button" onclick="filtrarLineaTiempo('todos')" id="filter-btn-todos" class="filter-timeline-btn px-3 py-1.5 rounded-xl text-xs font-bold bg-amber-100 text-amber-950 border border-[#fbc101] shadow-2xs transition-all flex items-center gap-1.5">
                         <span>Todos</span>
-                        <span class="px-1.5 py-0.2 bg-white/80 rounded-md text-[10px]">{{ $elemento->movimientos->count() }}</span>
+                        <span class="px-1.5 py-0.2 bg-white/80 rounded-md text-[10px]">{{ $eventosTimeline->count() }}</span>
                     </button>
                     <button type="button" onclick="filtrarLineaTiempo('movimiento')" id="filter-btn-movimiento" class="filter-timeline-btn px-3 py-1.5 rounded-xl text-xs font-semibold bg-white text-gray-600 border border-gray-200 hover:bg-gray-50 shadow-2xs transition-all flex items-center gap-1.5">
                         <svg class="w-3.5 h-3.5 text-gray-500" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8 7h12m0 0l-4-4m4 4l-4 4m0 6H4m0 0l4 4m-4-4l4-4"/></svg>
@@ -172,10 +203,11 @@
                 </div>
 
                 <div class="relative pl-6 space-y-6 before:absolute before:left-2 before:top-2 before:bottom-2 before:w-0.5 before:bg-amber-200">
-                    @forelse($elemento->movimientos as $index => $m)
+                    @forelse($eventosTimeline as $index => $m)
                         @php
                             $esTicket = $m->esTicket();
                             $eventoTipo = $esTicket ? 'ticket' : 'movimiento';
+                            $rolTicket = $esTicket ? ($m->pivot?->rol ?? $m->rol_en_ticket_fallback ?? 'primario') : null;
                         @endphp
                         <div class="relative group timeline-item" data-evento-tipo="{{ $eventoTipo }}">
                             <!-- Bullet -->
@@ -208,6 +240,9 @@
                                             @endphp
                                             <span class="inline-flex items-center text-[11px] font-bold px-2 py-0.5 rounded-lg border {{ $claseEstado }}">
                                                 {{ ucfirst($est) }}
+                                            </span>
+                                            <span class="inline-flex items-center text-[10px] font-black px-2 py-0.5 rounded-lg border {{ $rolTicket === 'secundario' ? 'bg-indigo-100 text-indigo-900 border-indigo-300' : 'bg-blue-100 text-blue-900 border-blue-300' }}">
+                                                {{ $rolTicket === 'secundario' ? 'Secundario' : 'Primario' }}
                                             </span>
                                             @if($index === 0)
                                                 <span class="inline-flex items-center text-xs font-bold px-2.5 py-1 rounded-xl bg-amber-100 text-amber-950 border border-[#fbc101]">Último Evento</span>
@@ -309,6 +344,92 @@
                         No se encontraron eventos para el filtro seleccionado.
                     </div>
                 </div>
+            </div>
+
+            <!-- Tab Content: Estados -->
+            <div id="tab-content-estados" class="tab-pane hidden space-y-4">
+                <div class="bg-gray-50 rounded-xl p-4 border border-gray-200 flex flex-wrap items-center justify-between gap-3">
+                    <div>
+                        <span class="text-xs font-bold text-gray-500 uppercase tracking-wider block">Estado Operativo Actual</span>
+                        <p class="text-xs text-gray-600 mt-0.5">Determinado por la trayectoria de movimientos y tickets del activo.</p>
+                    </div>
+                    <div>{!! $elemento->presenter()->statusBadge() !!}</div>
+                </div>
+
+                <div class="space-y-3">
+                    <h3 class="text-xs font-bold text-gray-500 uppercase tracking-wider">Historial de Estados ({{ $historialEstados->count() }})</h3>
+                    @forelse($historialEstados as $hEst)
+                        <div class="bg-white rounded-xl p-3.5 border border-gray-200 flex flex-wrap items-center justify-between gap-2">
+                            <div class="space-y-0.5">
+                                <div class="flex items-center gap-2">
+                                    <span class="inline-flex items-center text-[11px] font-bold px-2.5 py-0.5 rounded-lg border {{ $hEst['badge_class'] }}">
+                                        {{ $hEst['estado'] }}
+                                    </span>
+                                    <span class="text-xs font-bold text-gray-900">{{ $hEst['motivo'] }}</span>
+                                </div>
+                                <p class="text-[11px] text-gray-500">Ubicación: <strong class="text-gray-700">{{ $hEst['ubicacion'] }}</strong> • Por: {{ $hEst['usuario'] }}</p>
+                            </div>
+                            <span class="text-xs font-mono text-gray-400">
+                                {{ $hEst['fecha'] ? \Carbon\Carbon::parse($hEst['fecha'])->format('d/m/Y H:i') : '-' }}
+                            </span>
+                        </div>
+                    @empty
+                        <div class="py-8 text-center text-gray-400 text-sm">No hay transiciones de estado registradas.</div>
+                    @endforelse
+                </div>
+            </div>
+
+            <!-- Tab Content: Tickets (Primarios y Secundarios) -->
+            <div id="tab-content-tickets" class="tab-pane hidden space-y-4">
+                <div class="flex flex-wrap items-center justify-between gap-2 pb-2 border-b border-gray-100">
+                    <h3 class="text-xs font-bold text-gray-500 uppercase tracking-wider">
+                        Tickets Asociados al Activo ({{ $ticketsAsociados->count() }})
+                    </h3>
+                    <div class="flex items-center gap-2 text-[11px]">
+                        <span class="px-2 py-0.5 rounded-lg bg-blue-100 text-blue-900 font-bold border border-blue-200">Primario: {{ $ticketsPrimariosCount }}</span>
+                        <span class="px-2 py-0.5 rounded-lg bg-indigo-100 text-indigo-900 font-bold border border-indigo-200">Secundario: {{ $ticketsSecundariosCount }}</span>
+                    </div>
+                </div>
+
+                @forelse($ticketsAsociados as $tkt)
+                    @php
+                        $rolTkt = $tkt->pivot?->rol ?? $tkt->rol_en_ticket_fallback ?? 'primario';
+                        $estTkt = $tkt->estado_ticket ?? 'abierto';
+                    @endphp
+                    <div class="bg-white rounded-xl p-4 border {{ $rolTkt === 'secundario' ? 'border-indigo-200 bg-indigo-50/20' : 'border-amber-200 bg-amber-50/20' }} space-y-2">
+                        <div class="flex flex-wrap items-center justify-between gap-2">
+                            <div class="flex flex-wrap items-center gap-2">
+                                <span class="text-xs font-mono font-black text-gray-700">#{{ $tkt->id }}</span>
+                                <span class="px-2 py-0.5 rounded-lg text-[10px] font-black uppercase border {{ $rolTkt === 'secundario' ? 'bg-indigo-100 text-indigo-900 border-indigo-300' : 'bg-blue-100 text-blue-900 border-blue-300' }}">
+                                    Ticket {{ ucfirst($rolTkt) }}
+                                </span>
+                                <span class="px-2 py-0.5 rounded-lg text-[10px] font-bold bg-gray-100 text-gray-800 border border-gray-200">
+                                    {{ ucfirst($estTkt) }}
+                                </span>
+                            </div>
+                            <span class="text-xs font-mono text-gray-400">{{ $tkt->fecha ? $tkt->fecha->format('d/m/Y H:i') : '-' }}</span>
+                        </div>
+                        <h4 class="text-sm font-bold text-gray-900">{{ $tkt->titulo_display }}</h4>
+                        @if($tkt->pivot?->observacion)
+                            <p class="text-xs text-indigo-800 font-medium">{{ $tkt->pivot->observacion }}</p>
+                        @endif
+                        @if($tkt->solucion_marcada)
+                            <div class="p-2.5 rounded-lg bg-amber-50 border border-[#fbc101]/60 text-xs text-gray-800">
+                                <strong class="text-amber-950">Solución:</strong> {{ Str::limit(trim(strip_tags($tkt->solucion_marcada->mensaje)), 140, '...') }}
+                            </div>
+                        @endif
+                        <div class="pt-1 flex justify-end">
+                            <a href="{{ route('tickets.show', $tkt->id) }}" class="inline-flex items-center gap-1 bg-[#fbc101] hover:bg-amber-400 text-black font-extrabold px-3 py-1.5 rounded-xl text-xs">
+                                <span>Ingresar al Ticket</span>
+                                <span>→</span>
+                            </a>
+                        </div>
+                    </div>
+                @empty
+                    <div class="py-8 text-center text-gray-400 text-sm">
+                        Este activo no registra tickets primarios ni secundarios.
+                    </div>
+                @endforelse
             </div>
 
             <!-- Tab Content 2: Technical Hardware Specs (Atributos Dinámicos Pivot) -->

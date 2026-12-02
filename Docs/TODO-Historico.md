@@ -4,6 +4,12 @@ Registro permanente de tareas completadas, verificadas y comiteadas.
 
 ---
 
+## v1.15.0 (2026-12-02)
+- **feat(elementos-ui): reajustar vista de activo para separar Estados, Movimientos y Tickets (Primarios/Secundarios)**
+  - Se actualizó `ElementoController@show` para separar movimientos físicos, tickets asociados (primarios y secundarios) e historial de estados cronológico.
+  - Se actualizó `resources/views/elementos/show.blade.php` incorporando resumen rápido en el panel lateral, pestañas dedicadas de **Estados** y **Tickets** (con distinción explícita **Ticket Primario** / **Ticket Secundario** y vista previa de solución), manteniendo la **Línea de Tiempo** con filtros interactivos.
+  - Se agregó `tests/Feature/ElementoVistaEstadosMovimientosTicketsTest.php`.
+
 ## v1.14.0 (2026-12-02)
 - **feat(tickets-ui): mostrar solución marcada (truncada con `...`) en card y línea de historial en detalle**
   - Se optimizó `TicketController@index` con eager loading de `comentarios.usuario` y `elementosVinculados.tipo`.
