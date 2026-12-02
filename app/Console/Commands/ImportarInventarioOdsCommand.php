@@ -317,31 +317,43 @@ class ImportarInventarioOdsCommand extends Command
 
     private function extraerValoresFila(SimpleXMLElement $row): array
     {
-        $cells = $row->xpath('table:table-cell');
+        $tableNs = 'urn:oasis:names:tc:opendocument:xmlns:table:1.0';
+        $children = $row->children($tableNs);
         $rowVals = [];
 
-        foreach ($cells as $cell) {
-            $repeatAttr = $cell->attributes('urn:oasis:names:tc:opendocument:xmlns:table:1.0')['number-columns-repeated'] ?? null;
-            $repeat = $repeatAttr ? (int) $repeatAttr : 1;
-
-            $p = $cell->xpath('text:p');
-            $val = '';
-            if ($p) {
-                $texts = [];
-                foreach ($p as $pelem) {
-                    $texts[] = (string) $pelem;
-                }
-                $val = trim(implode(' ', $texts));
-            }
-
-            if ($repeat > 1 && $val === '') {
-                // omitir stretches vacíos de columnas de libreoffice
+        foreach ($children as $nodeName => $cell) {
+            if ($nodeName !== 'table-cell' && $nodeName !== 'covered-table-cell') {
                 continue;
             }
 
-            for ($i = 0; $i < min($repeat, 25); $i++) {
+            $repeatAttr = $cell->attributes($tableNs)['number-columns-repeated'] ?? null;
+            $repeat = $repeatAttr ? (int) $repeatAttr : 1;
+
+            $val = '';
+            if ($nodeName === 'table-cell') {
+                $p = $cell->xpath('text:p');
+                if ($p) {
+                    $texts = [];
+                    foreach ($p as $pelem) {
+                        $texts[] = (string) $pelem;
+                    }
+                    $val = trim(implode(' ', $texts));
+                }
+            }
+
+            // Evitar expandir miles de columnas vacías al final de la hoja (LibreOffice)
+            if ($repeat > 50 && $val === '') {
+                break;
+            }
+
+            for ($i = 0; $i < min($repeat, 50); $i++) {
                 $rowVals[] = $val;
             }
+        }
+
+        // Recortar únicamente celdas vacías al final de la fila para preservar índices intermedios
+        while (count($rowVals) > 0 && end($rowVals) === '') {
+            array_pop($rowVals);
         }
 
         return $rowVals;
@@ -423,17 +435,29 @@ class ImportarInventarioOdsCommand extends Command
         }
 
         // Mapeo de Subcaracterísticas de Fila 1 (Procesador, RAM, Disco, Año)
+        $tieneSubcabeceras = false;
         foreach ($h1 as $idx => $subCol) {
             $subLower = mb_strtolower($subCol, 'UTF-8');
+            if ($subLower === '') {
+                continue;
+            }
             if (str_contains($subLower, 'procesador') || str_contains($subLower, 'cpu')) {
                 $map['procesador'] = $idx;
+                $tieneSubcabeceras = true;
             } elseif (str_contains($subLower, 'ram')) {
                 $map['ram'] = $idx;
+                $tieneSubcabeceras = true;
             } elseif (str_contains($subLower, 'disco')) {
                 $map['disco'] = $idx;
+                $tieneSubcabeceras = true;
             } elseif (str_contains($subLower, 'año') || str_contains($subLower, 'ano')) {
                 $map['anio'] = $idx;
+                $tieneSubcabeceras = true;
             }
+        }
+
+        if ($tieneSubcabeceras) {
+            $map['data_start_row'] = 2;
         }
 
         return $map;

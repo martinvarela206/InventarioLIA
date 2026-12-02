@@ -6,11 +6,6 @@ Tareas pendientes priorizadas de forma secuencial e incremental (esquema de dato
 
 ## Backlog Activo (Taller 02/12/2026)
 
-### 1. Correcciones Críticas de Acceso e Importación
-- [ ] **fix(import-ods): corregir parseo de columnas combinadas/vacías en `ImportarInventarioOdsCommand`**
-  - **Diagnóstico:** `extraerValoresFila()` ignora nodos `table:covered-table-cell` y descarta celdas vacías repetidas intermedias (`$repeat > 1 && $val === ''`), desplazando los índices de columna en fila 1 (`Procesador`, `RAM`, `Disco`, `Año` quedan en índices `0..3`). Como consecuencia, en hojas como `Laboratorio` (CPU), `Procesador` toma el valor de la columna `N°` (ej. `7`).
-  - **Alcance:** Reescribir `extraerValoresFila()` para procesar `table:table-cell` y `table:covered-table-cell` en orden preservando posiciones intermedias y recortando solo vacíos finales; ajustar `data_start_row` en `mapearColumnas()` cuando exista fila de subencabezados; agregar test de validación con `Docs/Inventario LIA.ods`.
-
 ### 2. Modelo de Datos y Lógica de Tickets Multi-Activo (Primario / Secundario)
 - [ ] **feat(tickets): soporte de múltiples activos por ticket con rol primario/secundario**
   - **Diagnóstico:** Actualmente un ticket (`movimientos.tipo_movimiento = 'reparacion'`) solo admite un `elemento_id` único y no modela activos secundarios (reemplazos ni activos involucrados durante el historial de tickets de sala/infraestructura).

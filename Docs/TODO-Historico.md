@@ -4,6 +4,12 @@ Registro permanente de tareas completadas, verificadas y comiteadas.
 
 ---
 
+## v1.11.1 (2026-12-02)
+- **fix(import-ods): corregir parseo de columnas combinadas/vacías en `ImportarInventarioOdsCommand`**
+  - Se reescribió `extraerValoresFila()` para procesar tanto `table:table-cell` como `table:covered-table-cell` en orden de documento, preservando celdas vacías intermedias y recortando únicamente las celdas vacías finales.
+  - Se ajustó `mapearColumnas()` para avanzar `data_start_row = 2` cuando la fila 1 contiene subcabeceras (`Procesador`, `RAM`, `Disco`, `Año`).
+  - Se agregó `tests/Feature/ImportadorOdsColumnasTest.php` verificando el mapeo exacto sobre `Docs/Inventario LIA.ods` y ausencia de valores numéricos espurios en `Procesador`.
+
 ## v1.11.0 (2026-12-02)
 - **feat(errors-ui): vistas de error HTTP integradas al layout (403, 404, 419, 429, 500, 503) y mensajes claros por rol**
   - Se protegió `$errors` en `resources/views/layouts/app.blade.php` con `isset($errors)`.
