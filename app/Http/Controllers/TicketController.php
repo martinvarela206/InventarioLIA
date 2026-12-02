@@ -123,7 +123,16 @@ class TicketController extends Controller
     {
         $estado = $request->input('estado', 'abierto');
 
-        $query = Movimiento::tickets()->with(['elemento.tipo', 'ambitoTicket', 'ubicacion', 'usuario', 'adjuntos', 'areas']);
+        $query = Movimiento::tickets()->with([
+            'elemento.tipo',
+            'elementosVinculados.tipo',
+            'ambitoTicket',
+            'ubicacion',
+            'usuario',
+            'adjuntos',
+            'areas',
+            'comentarios.usuario',
+        ]);
 
         if ($estado === 'resuelto' || $estado === 'cerrado') {
             $query->whereIn('estado_ticket', ['resuelto', 'cerrado']);
@@ -252,12 +261,14 @@ class TicketController extends Controller
         $ticket = Movimiento::with([
             'elemento.tipo',
             'elemento.ultimoMovimiento.ubicacion',
+            'elementosVinculados.tipo',
             'ambitoTicket',
             'ubicacion',
             'usuario',
             'adjuntos',
             'resoluciones.usuario',
             'resoluciones.ubicacion',
+            'resoluciones.elemento.tipo',
             'comentarios.usuario.roles',
             'comentarios.adjuntos',
             'comentarios.movimiento.ubicacion',
@@ -284,7 +295,47 @@ class TicketController extends Controller
         $ubicaciones = Ubicacion::orderBy('nombre')->get();
         $areas = Area::where('activo', true)->orderBy('nombre')->get();
 
-        return view('tickets.show', compact('ticket', 'movPrevio', 'ultimoPrestamo', 'ubicaciones', 'areas'));
+        // Construir historial cronológico unificado del ticket (apertura, respuestas, movimientos de activos primarios/secundarios)
+        $historialTicket = collect();
+        $historialTicket->push([
+            'fecha' => $ticket->fecha ?? $ticket->created_at ?? now(),
+            'tipo' => 'apertura',
+            'titulo' => 'Apertura del Ticket',
+            'detalle' => $ticket->titulo_display,
+            'autor' => $ticket->solicitante ?: ($ticket->usuario?->nombre ?? 'Sistema'),
+            'activo' => $ticket->elemento?->nro_lia ?: $ticket->elemento?->nro_unsj,
+            'rol_activo' => $ticket->elemento ? 'primario' : null,
+        ]);
+
+        foreach ($ticket->comentarios as $cmt) {
+            $historialTicket->push([
+                'fecha' => $cmt->created_at ?? now(),
+                'tipo' => $cmt->es_solucion ? 'solucion' : 'comentario',
+                'titulo' => $cmt->es_solucion ? 'Solución Técnica Propuesta' : 'Respuesta en Seguimiento',
+                'detalle' => Str::limit(strip_tags($cmt->mensaje), 140, '...'),
+                'autor' => $cmt->usuario?->nombre ?? 'Sistema',
+                'activo' => null,
+                'rol_activo' => null,
+            ]);
+        }
+
+        foreach ($ticket->resoluciones as $mov) {
+            $vinculo = $ticket->elementosVinculados->firstWhere('id', $mov->elemento_id);
+            $rolActivo = $vinculo?->pivot?->rol ?? ($mov->elemento_id === $ticket->elemento_id ? 'primario' : 'secundario');
+            $historialTicket->push([
+                'fecha' => $mov->fecha ?? $mov->created_at ?? now(),
+                'tipo' => 'movimiento',
+                'titulo' => $mov->tipo_movimiento === 'baja' ? 'Baja Patrimonial de Activo' : 'Movimiento de Activo ('.($mov->ubicacion?->nombre ?? 'N/A').')',
+                'detalle' => $mov->comentario ?: 'Movimiento registrado en el ticket',
+                'autor' => $mov->usuario?->nombre ?? 'Sistema',
+                'activo' => $mov->elemento?->nro_lia ?: ($mov->elemento?->nro_unsj ?: ($mov->elemento_id ? 'ID #'.$mov->elemento_id : null)),
+                'rol_activo' => $mov->elemento_id ? $rolActivo : null,
+            ]);
+        }
+
+        $historialTicket = $historialTicket->sortBy('fecha')->values();
+
+        return view('tickets.show', compact('ticket', 'movPrevio', 'ultimoPrestamo', 'ubicaciones', 'areas', 'historialTicket'));
     }
 
     /**

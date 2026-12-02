@@ -4,6 +4,13 @@ Registro permanente de tareas completadas, verificadas y comiteadas.
 
 ---
 
+## v1.14.0 (2026-12-02)
+- **feat(tickets-ui): mostrar solución marcada (truncada con `...`) en card y línea de historial en detalle**
+  - Se optimizó `TicketController@index` con eager loading de `comentarios.usuario` y `elementosVinculados.tipo`.
+  - Se actualizó `resources/views/tickets/index.blade.php` para mostrar en cada card la respuesta marcada como solución truncada a 160 caracteres con `...` y badges de activos secundarios.
+  - Se actualizó `TicketController@show` y `resources/views/tickets/show.blade.php` para mostrar el historial cronológico unificado del ticket y diferenciar activos **Primarios** y **Secundarios**.
+  - Se agregó `tests/Feature/TicketUiSolucionEHistorialTest.php`.
+
 ## v1.13.0 (2026-12-02)
 - **feat(tickets): flujo de reemplazo de activos y vinculación de activos en historial del ticket**
   - Se extendió `TicketController@responderForm` y `TicketController@comentar` para soportar `modo_movimiento` (`traslado`, `reemplazo` moviendo activo primario y secundario, y `vincular_secundario` para tickets de sala o activos adicionales).

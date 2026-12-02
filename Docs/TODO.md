@@ -7,12 +7,6 @@ Tareas pendientes priorizadas de forma secuencial e incremental (esquema de dato
 ## Backlog Activo (Taller 02/12/2026)
 
 ### 3. Vistas de Tickets y Activos
-- [ ] **feat(tickets-ui): mostrar solución marcada (truncada con `...`) en card y línea de historial en detalle**
-  - **Diagnóstico:** `tickets/index.blade.php` no precarga `comentarios` ni muestra la respuesta marcada como solución (`es_solucion`), y `tickets/show.blade.php` no presenta una vista consolidada del historial cronológico completo del ticket (eventos, movimientos, reemplazos y activos involucrados).
-  - **Alcance:**
-    - En `TicketController@index`, hacer eager loading de la solución (`comentarios` / relación `solucionPropuesta`) y mostrar en cada card de `tickets/index.blade.php` la respuesta marcada como solución truncada con `...` (`Str::limit(..., 160, '...')`).
-    - En `tickets/show.blade.php`, agregar sección/línea de **Historial del Ticket** (apertura, cambios de estado, respuestas, movimientos de activos primarios/secundarios y reemplazos) y listar todos los activos vinculados diferenciando **Primario** vs **Secundario**.
-
 - [ ] **feat(elementos-ui): reajustar vista de activo para separar Estados, Movimientos y Tickets (Primarios/Secundarios)**
   - **Diagnóstico:** `elementos/show.blade.php` mezcla movimientos y tickets en una sola línea de tiempo y no muestra tickets secundarios (reemplazos o tickets de sala donde el activo participó).
   - **Alcance:**
