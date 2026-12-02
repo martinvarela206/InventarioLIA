@@ -23,10 +23,12 @@
                     Nuevo Movimiento
                 </a>
             @endif
-            <a href="{{ route('reportes.index') }}" class="inline-flex items-center gap-2 bg-white hover:bg-gray-50 border border-gray-300 text-gray-800 font-bold px-4 py-2.5 rounded-xl shadow-sm transition-all text-sm">
-                <svg class="w-4 h-4 text-gray-500" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 17v-2m3 2v-4m3 4v-6m2 10H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"/></svg>
-                Reportes
-            </a>
+            @if(Auth::user()->hasRole('rev'))
+                <a href="{{ route('reportes.index') }}" class="inline-flex items-center gap-2 bg-white hover:bg-gray-50 border border-gray-300 text-gray-800 font-bold px-4 py-2.5 rounded-xl shadow-sm transition-all text-sm">
+                    <svg class="w-4 h-4 text-gray-500" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 17v-2m3 2v-4m3 4v-6m2 10H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"/></svg>
+                    Reportes
+                </a>
+            @endif
         </div>
     </div>
 
@@ -34,23 +36,26 @@
         @include('users.widget-huella-alerta')
     @endif
 
+    @php
+        $esRevisor = Auth::user()->hasRole('rev');
+    @endphp
     <!-- 1. 5 KPI CARDS -->
     <div class="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-5 gap-4">
         <!-- Total Activos -->
-        <a href="{{ route('reportes.show', 'inventario-completo') }}" title="Ver reporte digital de todos los activos" class="bg-white rounded-2xl p-5 border border-gray-200 shadow-sm relative overflow-hidden block hover:-translate-y-1 hover:shadow-md hover:border-gray-400 transition-all group cursor-pointer">
+        <a href="{{ $esRevisor ? route('reportes.show', 'inventario-completo') : route('elementos.index') }}" title="{{ $esRevisor ? 'Ver reporte digital de todos los activos' : 'Ver inventario completo' }}" class="bg-white rounded-2xl p-5 border border-gray-200 shadow-sm relative overflow-hidden block hover:-translate-y-1 hover:shadow-md hover:border-gray-400 transition-all group cursor-pointer">
             <div class="absolute right-3 top-3 text-gray-100 group-hover:text-amber-100 transition-colors -z-0">
                 <svg class="w-16 h-16" fill="currentColor" viewBox="0 0 24 24"><path d="M20 7l-8-4-8 4m16 0l-8 4m8-4v10l-8 4m0-10L4 7m8 4v10M4 7v10l8 4"/></svg>
             </div>
             <div class="flex items-center justify-between relative z-10">
                 <span class="text-xs font-bold text-gray-500 uppercase tracking-wider block">Total Activos</span>
-                <span class="text-xs font-semibold text-gray-400 group-hover:text-amber-600 transition-colors flex items-center gap-0.5">Reporte <span class="group-hover:translate-x-0.5 transition-transform">→</span></span>
+                <span class="text-xs font-semibold text-gray-400 group-hover:text-amber-600 transition-colors flex items-center gap-0.5">{{ $esRevisor ? 'Reporte' : 'Ver' }} <span class="group-hover:translate-x-0.5 transition-transform">→</span></span>
             </div>
             <div class="text-3xl font-black text-gray-900 mt-2 relative z-10">{{ number_format($totalElementos) }}</div>
             <span class="text-xs text-gray-400 mt-1 block relative z-10">Relevamiento ODS</span>
         </a>
 
         <!-- Operativos -->
-        <a href="{{ route('reportes.show', 'operativos') }}" title="Ver reporte digital de activos operativos en salas" class="bg-white rounded-2xl p-5 border border-emerald-200/80 shadow-sm relative overflow-hidden bg-gradient-to-b from-white to-emerald-50/20 block hover:-translate-y-1 hover:shadow-md hover:border-emerald-400 transition-all group cursor-pointer">
+        <a href="{{ $esRevisor ? route('reportes.show', 'operativos') : route('elementos.index') }}" title="{{ $esRevisor ? 'Ver reporte digital de activos operativos en salas' : 'Ver activos en inventario' }}" class="bg-white rounded-2xl p-5 border border-emerald-200/80 shadow-sm relative overflow-hidden bg-gradient-to-b from-white to-emerald-50/20 block hover:-translate-y-1 hover:shadow-md hover:border-emerald-400 transition-all group cursor-pointer">
             <div class="absolute right-3 top-3 text-emerald-100/60 group-hover:text-emerald-200/60 transition-colors -z-0">
                 <svg class="w-16 h-16" fill="none" stroke="currentColor" stroke-width="1.5" viewBox="0 0 24 24">
                     <path stroke-linecap="round" stroke-linejoin="round" d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z" />
@@ -58,14 +63,14 @@
             </div>
             <div class="flex items-center justify-between relative z-10">
                 <span class="text-xs font-bold text-emerald-800 uppercase tracking-wider block">Operativos en Salas</span>
-                <span class="text-xs font-semibold text-emerald-600 group-hover:text-emerald-800 transition-colors flex items-center gap-0.5">Reporte <span class="group-hover:translate-x-0.5 transition-transform">→</span></span>
+                <span class="text-xs font-semibold text-emerald-600 group-hover:text-emerald-800 transition-colors flex items-center gap-0.5">{{ $esRevisor ? 'Reporte' : 'Ver' }} <span class="group-hover:translate-x-0.5 transition-transform">→</span></span>
             </div>
             <div class="text-3xl font-black text-emerald-700 mt-2 relative z-10">{{ number_format($totalOperativos) }}</div>
             <span class="text-xs text-emerald-600 mt-1 block relative z-10">En uso y disponibles</span>
         </a>
 
         <!-- Prestados Activos -->
-        <a href="{{ route('reportes.show', 'prestados') }}" title="Ver reporte digital de equipos prestados a cátedras" class="bg-white rounded-2xl p-5 border border-amber-300 shadow-sm relative overflow-hidden bg-gradient-to-b from-white to-amber-50/40 block hover:-translate-y-1 hover:shadow-md hover:border-amber-400 transition-all group cursor-pointer">
+        <a href="{{ $esRevisor ? route('reportes.show', 'prestados') : route('elementos.index', ['ubicacion' => 'prestamo_externo']) }}" title="{{ $esRevisor ? 'Ver reporte digital de equipos prestados a cátedras' : 'Ver equipos prestados' }}" class="bg-white rounded-2xl p-5 border border-amber-300 shadow-sm relative overflow-hidden bg-gradient-to-b from-white to-amber-50/40 block hover:-translate-y-1 hover:shadow-md hover:border-amber-400 transition-all group cursor-pointer">
             <div class="absolute right-3 top-3 text-amber-100/80 group-hover:text-amber-200/80 transition-colors -z-0">
                 <svg class="w-16 h-16" fill="none" stroke="currentColor" stroke-width="1.5" viewBox="0 0 24 24">
                     <path stroke-linecap="round" stroke-linejoin="round" d="M17 16l4-4m0 0l-4-4m4 4H7m6 4v1a3 3 0 01-3 3H6a3 3 0 01-3-3V7a3 3 0 013-3h4a3 3 0 013 3v1" />
@@ -73,7 +78,7 @@
             </div>
             <div class="flex items-center justify-between relative z-10">
                 <span class="text-xs font-bold text-amber-900 uppercase tracking-wider block">Prestados a Cátedras</span>
-                <span class="text-xs font-semibold text-amber-700 group-hover:text-amber-900 transition-colors flex items-center gap-0.5">Reporte <span class="group-hover:translate-x-0.5 transition-transform">→</span></span>
+                <span class="text-xs font-semibold text-amber-700 group-hover:text-amber-900 transition-colors flex items-center gap-0.5">{{ $esRevisor ? 'Reporte' : 'Ver' }} <span class="group-hover:translate-x-0.5 transition-transform">→</span></span>
             </div>
             <div class="text-3xl font-black text-amber-600 mt-2 relative z-10">{{ number_format($totalPrestados) }}</div>
             <span class="text-xs text-amber-700 mt-1 block relative z-10">Fuera del laboratorio</span>
@@ -95,7 +100,7 @@
         </a>
 
         <!-- Obsoletos / Bajas -->
-        <a href="{{ route('reportes.show', 'bajas-basura') }}" title="Ver reporte digital de bajas y basura tecnológica" class="bg-white rounded-2xl p-5 border border-rose-200 shadow-sm relative overflow-hidden block hover:-translate-y-1 hover:shadow-md hover:border-rose-400 transition-all group cursor-pointer">
+        <a href="{{ $esRevisor ? route('reportes.show', 'bajas-basura') : route('elementos.index') }}" title="{{ $esRevisor ? 'Ver reporte digital de bajas y basura tecnológica' : 'Ver activos en inventario' }}" class="bg-white rounded-2xl p-5 border border-rose-200 shadow-sm relative overflow-hidden block hover:-translate-y-1 hover:shadow-md hover:border-rose-400 transition-all group cursor-pointer">
             <div class="absolute right-3 top-3 text-rose-100/70 group-hover:text-rose-200/70 transition-colors -z-0">
                 <svg class="w-16 h-16" fill="none" stroke="currentColor" stroke-width="1.5" viewBox="0 0 24 24">
                     <path stroke-linecap="round" stroke-linejoin="round" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16" />
@@ -103,7 +108,7 @@
             </div>
             <div class="flex items-center justify-between relative z-10">
                 <span class="text-xs font-bold text-rose-800 uppercase tracking-wider block">Bajas y Basura Tec.</span>
-                <span class="text-xs font-semibold text-rose-600 group-hover:text-rose-800 transition-colors flex items-center gap-0.5">Reporte <span class="group-hover:translate-x-0.5 transition-transform">→</span></span>
+                <span class="text-xs font-semibold text-rose-600 group-hover:text-rose-800 transition-colors flex items-center gap-0.5">{{ $esRevisor ? 'Reporte' : 'Ver' }} <span class="group-hover:translate-x-0.5 transition-transform">→</span></span>
             </div>
             <div class="text-3xl font-black text-rose-700 mt-2 relative z-10">{{ number_format($totalObsoletos) }}</div>
             <span class="text-xs text-rose-600 mt-1 block relative z-10">Descarte institucional</span>
@@ -120,9 +125,11 @@
                     {{ $prestamosActivos->count() }} equipos fuera
                 </span>
             </div>
-            <a href="{{ route('reportes.show', 'concepto-fechas') }}" class="text-xs text-amber-800 hover:text-black font-semibold">
-                Ver historial de préstamos →
-            </a>
+            @if($esRevisor)
+                <a href="{{ route('reportes.show', 'concepto-fechas') }}" class="text-xs text-amber-800 hover:text-black font-semibold">
+                    Ver historial de préstamos →
+                </a>
+            @endif
         </div>
 
         @if($prestamosActivos->isEmpty())
@@ -202,7 +209,9 @@
                         Gestionar Salas
                     </a>
                 @endif
-                <a href="{{ route('reportes.index') }}" class="text-xs text-amber-800 font-semibold hover:underline">Modo Auditoría →</a>
+                @if($esRevisor)
+                    <a href="{{ route('reportes.index') }}" class="text-xs text-amber-800 font-semibold hover:underline">Modo Auditoría →</a>
+                @endif
             </div>
         </div>
 
@@ -220,10 +229,12 @@
                     </div>
                     <div class="mt-4 pt-2 border-t border-gray-200/60 flex items-center justify-between text-xs">
                         <a href="{{ route('elementos.index', ['ubicacion' => $sala['id']]) }}" class="text-gray-600 hover:text-black font-semibold">Ver equipos</a>
-                        <a href="{{ route('reportes.auditoria', $sala['id']) }}" class="text-amber-700 hover:text-amber-900 font-bold flex items-center gap-0.5" title="Imprimir auditoría en A4">
-                            <span>Auditar A4</span>
-                            <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M17 17h2a2 2 0 002-2v-4a2 2 0 00-2-2H5a2 2 0 00-2 2v4a2 2 0 002 2h2m2 4h6a2 2 0 002-2v-4a2 2 0 00-2-2H9a2 2 0 00-2 2v4a2 2 0 002 2zm8-12V5a2 2 0 00-2-2H9a2 2 0 00-2 2v4h10z"/></svg>
-                        </a>
+                        @if($esRevisor)
+                            <a href="{{ route('reportes.auditoria', $sala['id']) }}" class="text-amber-700 hover:text-amber-900 font-bold flex items-center gap-0.5" title="Imprimir auditoría en A4">
+                                <span>Auditar A4</span>
+                                <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M17 17h2a2 2 0 002-2v-4a2 2 0 00-2-2H5a2 2 0 00-2 2v4a2 2 0 002 2h2m2 4h6a2 2 0 002-2v-4a2 2 0 00-2-2H9a2 2 0 00-2 2v4a2 2 0 002 2zm8-12V5a2 2 0 00-2-2H9a2 2 0 00-2 2v4h10z"/></svg>
+                            </a>
+                        @endif
                     </div>
                 </div>
             @endforeach
