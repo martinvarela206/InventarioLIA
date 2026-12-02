@@ -7,14 +7,6 @@ Tareas pendientes priorizadas de forma secuencial e incremental (esquema de dato
 ## Backlog Activo (Taller 02/12/2026)
 
 ### 1. Correcciones Críticas de Acceso e Importación
-- [ ] **feat(errors-ui): vistas de error HTTP integradas al layout (403, 404, 419, 429, 500, 503) y mensajes claros por rol**
-  - **Diagnóstico:** No existe la carpeta `resources/views/errors/`, por lo que cualquier error HTTP (`403`, `404`, `419` sesión/CSRF expirada, `429` límite de intentos, `500`/`503`) muestra la página genérica de Laravel fuera del layout (sin navbar, footer ni navegación de retorno). Además, `CheckRole` (`No tienes los permisos...`), `CheckUserAdmin` (`User is not authorized.` en inglés) y otros controladores devuelven mensajes genéricos que no orientan al usuario sobre qué permiso requiere ni qué acción tomar, y `layouts/app.blade.php` accede a `$errors->any()` sin validar `isset($errors)`.
-  - **Alcance:**
-    - Proteger `$errors` en `layouts/app.blade.php` (`isset($errors) && $errors->any()`) para renderizado seguro en páginas de error (incluso sin sesión).
-    - Crear vista parcial/componente reutilizable de error dentro de `resources/views/errors/` (`403.blade.php`, `404.blade.php`, `419.blade.php`, `429.blade.php`, `500.blade.php`, `503.blade.php`) extendiendo `layouts.app` (con navbar, footer, botones "Volver" / "Ir al Panel" / "Iniciar Sesión" y **cero** exposición de trazas, rutas internas o datos sensibles).
-    - Mejorar los mensajes de `CheckRole` (mapeando nombres legibles de rol: ej. `rev` → *"Su usuario no cuenta con permisos de Revisor, solicite permisos para acceder a esta función"*), `CheckUserAdmin` (español y rol requerido), `CheckAppAdmin`, y controladores (`ElementoController`, `TicketController`, `ProfileController`, `AdjuntoController`) para mostrar orientación clara y segura en `403`/`404`.
-    - Agregar tests Feature validando que `403`, `404` y `419`/`429` renderizan el layout completo (navbar + footer + mensaje amigable sin datos sensibles).
-
 - [ ] **fix(import-ods): corregir parseo de columnas combinadas/vacías en `ImportarInventarioOdsCommand`**
   - **Diagnóstico:** `extraerValoresFila()` ignora nodos `table:covered-table-cell` y descarta celdas vacías repetidas intermedias (`$repeat > 1 && $val === ''`), desplazando los índices de columna en fila 1 (`Procesador`, `RAM`, `Disco`, `Año` quedan en índices `0..3`). Como consecuencia, en hojas como `Laboratorio` (CPU), `Procesador` toma el valor de la columna `N°` (ej. `7`).
   - **Alcance:** Reescribir `extraerValoresFila()` para procesar `table:table-cell` y `table:covered-table-cell` en orden preservando posiciones intermedias y recortando solo vacíos finales; ajustar `data_start_row` en `mapearColumnas()` cuando exista fila de subencabezados; agregar test de validación con `Docs/Inventario LIA.ods`.

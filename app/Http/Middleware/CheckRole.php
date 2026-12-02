@@ -43,6 +43,22 @@ class CheckRole
             return $next($request);
         }
 
-        abort(403, 'No tienes los permisos asignados para acceder a esta sección.');
+        $nombresRoles = [
+            'rev' => 'Revisor',
+            'subtec' => 'SubTécnico',
+            'tec' => 'Técnico',
+            'asset_admin' => 'Administrador de Activos',
+            'item_admin' => 'Administrador de Activos',
+            'user_admin' => 'Administrador de Usuarios',
+            'app_admin' => 'Administrador de Aplicación',
+            'registered' => 'Usuario Registrado',
+        ];
+
+        $etiquetas = collect($roles)
+            ->map(fn (string $r) => $nombresRoles[trim($r)] ?? trim($r))
+            ->unique()
+            ->implode(' o ');
+
+        abort(403, "Su usuario no cuenta con permisos de {$etiquetas}, solicite permisos para acceder a esta función.");
     }
 }
